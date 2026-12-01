@@ -236,6 +236,13 @@ export default function App(){
   const [selCat,setSelCat]=useState(DEF_CATS[0].id);
   const [expBur,setExpBur]=useState(null);
   const [quoteClip,setQuoteClip]=useState(()=>{ try{ return JSON.parse(localStorage.getItem("burQuoteClip")||"null"); }catch{ return null; } }); // copied Cost Data row
+  const [stickH,setStickH]=useState({head:44,tabs:40,bar:0}); // heights of the pinned header, tab bar and BUR toolbar
+  const roRef=useRef(null), roMap=useRef(new Map()), roPrev=useRef({});
+  const watchH=(el,k)=>{ if(typeof ResizeObserver==="undefined")return;
+    if(!roRef.current)roRef.current=new ResizeObserver(es=>es.forEach(en=>{ const key=roMap.current.get(en.target); if(!key)return; const v=Math.round(en.target.offsetHeight); setStickH(h=>h[key]===v?h:{...h,[key]:v}); }));
+    const old=roPrev.current[k]; if(old&&old!==el){ roRef.current.unobserve(old); roMap.current.delete(old); }
+    if(el){ roMap.current.set(el,k); roRef.current.observe(el); roPrev.current[k]=el; } else { roPrev.current[k]=null; if(k==="bar")setStickH(h=>h.bar===0?h:{...h,bar:0}); } };
+  const headRefCb=useCallback(el=>watchH(el,"head"),[]), tabsRefCb=useCallback(el=>watchH(el,"tabs"),[]), barRefCb=useCallback(el=>watchH(el,"bar"),[]);
   const [editExpr,setEditExpr]=useState(null); // id of the rate / amount box being typed in
   const [syncState,setSyncState]=useState(null); // "Sync from project" window: {src, loading, rows:[{key,kind,cur,src,diffs}], sel:Set, opts}
   const [collapsedSubs,setCollapsedSubs]=useState(()=>{ try{ return new Set(JSON.parse(localStorage.getItem("burCollapsedSubs")||"[]")); }catch{ return new Set(); } }); // "catId|sub-category" keys folded in the BUR table
@@ -1100,15 +1107,16 @@ You can bring them back with the Undo button (until you refresh the page).`))ret
   const startBurDrag=(k,e)=>{ e.preventDefault();e.stopPropagation(); burDragRef.current={k,start:e.clientX,startW:burCw(k)}; };
   const burHead=[["desc","Description","left"],["unit","Unit","left"],["code","BUR Code","left"],["labour","Labour","right"],["material","Material","right"],["plant","Plant","right"],["rate","Rate (S$)","right"],["cd","Cost Data","center"]];
   const burEmpty=(<div style={{background:"#fff",borderRadius:12,padding:40,textAlign:"center",color:"#94a3b8"}}><div style={{fontSize:36,marginBottom:8}}>📊</div><div style={{fontWeight:600,fontSize:14,marginBottom:4}}>No items{_q?" match your search":" here"}</div><div style={{fontSize:13}}>{_q?"Try a different search term":'Click "+ Add Item" or "Paste from Excel"'}</div></div>);
+  const thStick={position:"sticky",top:stickH.head+stickH.tabs+stickH.bar,zIndex:40,background:"#fef9c3",borderBottom:"1px solid #fde68a"};
   const burTableEl=items=>(
-    <div style={{background:"#fff",borderRadius:8,boxShadow:"0 1px 4px rgba(0,0,0,.08)",overflow:"auto"}}>
+    <div style={{background:"#fff",borderRadius:8,boxShadow:"0 1px 4px rgba(0,0,0,.08)",overflow:"clip"}}>
       <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,tableLayout:"fixed"}}>
         <colgroup><col style={{width:28}}/><col style={{width:24}}/>{burHead.map(([k])=><col key={k} style={{width:burCw(k)}}/>)}<col style={{width:52}}/></colgroup>
         <thead><tr style={{background:"#fef9c3",color:"#92400e",fontSize:11}}>
-          <th style={{borderBottom:"1px solid #fde68a",textAlign:"center"}}><input type="checkbox" title="Select all shown" checked={items.length>0&&items.every(it=>selBur.has(it.id))} onChange={e=>{setSelBur(prev=>{const s=new Set(prev); items.forEach(it=>e.target.checked?s.add(it.id):s.delete(it.id)); return s;});}} style={{accentColor:"#7c3aed",cursor:"pointer"}}/></th>
-          <th style={{borderBottom:"1px solid #fde68a"}}></th>
-          {burHead.map(([k,l,al])=><th key={k} style={{padding:"8px 8px",textAlign:al,fontWeight:700,borderBottom:"1px solid #fde68a",whiteSpace:"nowrap",position:"relative",overflow:"hidden"}}>{l}<div onMouseDown={e=>startBurDrag(k,e)} title="Drag to resize" style={{position:"absolute",top:0,right:0,width:8,height:"100%",cursor:"col-resize"}}/></th>)}
-          <th style={{borderBottom:"1px solid #fde68a"}}></th>
+          <th style={{...thStick,textAlign:"center"}}><input type="checkbox" title="Select all shown" checked={items.length>0&&items.every(it=>selBur.has(it.id))} onChange={e=>{setSelBur(prev=>{const s=new Set(prev); items.forEach(it=>e.target.checked?s.add(it.id):s.delete(it.id)); return s;});}} style={{accentColor:"#7c3aed",cursor:"pointer"}}/></th>
+          <th style={thStick}></th>
+          {burHead.map(([k,l,al])=><th key={k} style={{...thStick,padding:"8px 8px",textAlign:al,fontWeight:700,whiteSpace:"nowrap",overflow:"hidden"}}>{l}<div onMouseDown={e=>startBurDrag(k,e)} title="Drag to resize" style={{position:"absolute",top:0,right:0,width:8,height:"100%",cursor:"col-resize"}}/></th>)}
+          <th style={thStick}></th>
         </tr></thead>
         <tbody>
           {items.map((item,ri)=>{
@@ -1175,7 +1183,7 @@ You can bring them back with the Undo button (until you refresh the page).`))ret
   return(
     <div style={{minHeight:"100vh",background:"linear-gradient(180deg,#faf5ff 0%,#eff6ff 100%)",display:"flex",flexDirection:"column",fontFamily:"system-ui,sans-serif"}}>
 
-      <header style={{background:"linear-gradient(90deg,#4f46e5 0%,#9333ea 50%,#db2777 100%)",color:"#fff",padding:"10px 16px",display:"flex",alignItems:"center",justifyContent:"space-between",boxShadow:"0 2px 10px rgba(124,58,237,.35)",position:"sticky",top:0,zIndex:200,gap:10,flexWrap:"wrap"}}>
+      <header ref={headRefCb} style={{background:"linear-gradient(90deg,#4f46e5 0%,#9333ea 50%,#db2777 100%)",color:"#fff",padding:"10px 16px",display:"flex",alignItems:"center",justifyContent:"space-between",boxShadow:"0 2px 10px rgba(124,58,237,.35)",position:"sticky",top:0,zIndex:200,gap:10,flexWrap:"wrap"}}>
         <div style={{display:"flex",alignItems:"center",gap:10}}>
           <span style={{fontSize:22}}>🏗️</span>
           <div><div style={{fontWeight:700,fontSize:14}}>QS Workspace</div>
@@ -1195,7 +1203,7 @@ You can bring them back with the Undo button (until you refresh the page).`))ret
 
       {toast&&<div style={{background:"linear-gradient(90deg,#9333ea,#db2777)",color:"#fff",textAlign:"center",padding:"7px",fontSize:13,fontWeight:600}}>{toast}</div>}
 
-      <div style={{background:"#fff",borderBottom:"1px solid #e2e8f0",display:"flex",overflowX:"auto",flexShrink:0,position:"sticky",top:44,zIndex:100}}>
+      <div ref={tabsRefCb} style={{background:"#fff",borderBottom:"1px solid #e2e8f0",display:"flex",overflowX:"auto",flexShrink:0,position:"sticky",top:stickH.head,zIndex:100}}>
         {TABS.map(t=><button key={t.id} onClick={()=>setTab(t.id)} style={{padding:"10px 14px",fontSize:12,fontWeight:700,border:"none",flexShrink:0,whiteSpace:"nowrap",borderBottom:tab===t.id?"3px solid #9333ea":"3px solid transparent",color:tab===t.id?"#9333ea":"#64748b",background:tab===t.id?"linear-gradient(180deg,rgba(147,51,234,.08),transparent)":"none",cursor:"pointer"}}>{t.label}</button>)}
       </div>
 
@@ -1213,7 +1221,7 @@ You can bring them back with the Undo button (until you refresh the page).`))ret
         </div>
       )}
 
-      <div style={{flex:1,overflow:"auto",padding:12}}>
+      <div style={{flex:1,overflow:tab==="bur"?"visible":"auto",padding:12}}>
 
         {/* ══ BOQ — Master BQ rate feed (disabled; kept for export button) ══ */}
         {false&&(
@@ -1336,7 +1344,7 @@ You can bring them back with the Undo button (until you refresh the page).`))ret
         {tab==="bur"&&(
           <div style={{display:"flex",gap:12,alignItems:"flex-start"}}>
             {/* Left vertical category sidebar */}
-            <div style={{width:208,flexShrink:0,background:"#fff",borderRadius:12,boxShadow:"0 1px 4px rgba(0,0,0,.08)",maxHeight:"80vh",overflow:"auto",padding:8}}>
+            <div style={{width:208,flexShrink:0,background:"#fff",borderRadius:12,boxShadow:"0 1px 4px rgba(0,0,0,.08)",position:"sticky",top:stickH.head+stickH.tabs+8,maxHeight:`calc(100vh - ${stickH.head+stickH.tabs+20}px)`,overflow:"auto",padding:8}}>
               <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"4px 6px"}}>
                 <span style={{fontSize:10,fontWeight:700,color:"#94a3b8",letterSpacing:".5px"}}>CATEGORIES</span>
                 <div style={{display:"flex",gap:3}}>
@@ -1363,6 +1371,7 @@ You can bring them back with the Undo button (until you refresh the page).`))ret
 
             {/* Right content */}
             <div style={{flex:1,minWidth:0}}>
+              <div ref={barRefCb} style={{position:"sticky",top:stickH.head+stickH.tabs,zIndex:60,background:"#f8f7ff",margin:"-12px -12px 0",padding:"12px 12px 2px",boxShadow:"0 6px 8px -8px rgba(15,23,42,.25)"}}>
               <div style={{display:"flex",gap:8,marginBottom:10,flexWrap:"wrap",alignItems:"center"}}>
                 <input value={burSearch} onChange={e=>setBurSearch(e.target.value)} placeholder="🔍 Search code, description, or cost-data supplier/note…" style={{flex:1,minWidth:180,border:"1.5px solid #e2e8f0",borderRadius:8,padding:"7px 12px",fontSize:13,outline:"none"}}/>
                 <label title="Limit the search to the category selected on the left" style={{display:"flex",alignItems:"center",gap:4,fontSize:12,color:"#475569",whiteSpace:"nowrap",cursor:"pointer"}}><input type="checkbox" checked={burSearchCat} onChange={e=>setBurSearchCat(e.target.checked)}/>Only in {catName(selCat)}</label>
@@ -1408,6 +1417,7 @@ You can bring them back with the Undo button (until you refresh the page).`))ret
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10,flexWrap:"wrap",gap:6}}>
                 <span style={{fontSize:13,fontWeight:600,color:"#1e293b"}}>{_q?(burSearchCat?`🔎 Search results in ${catName(selCat)}`:"🔎 Search results (all categories)"):catName(selCat)} <span style={{color:"#64748b",fontWeight:400,fontSize:12}}>— {catTotal} items{catItems.length<catTotal?` (showing first ${catItems.length} — refine search)`:""}</span>{dupCount>0&&<span style={{marginLeft:8,background:"#fee2e2",color:"#b91c1c",borderRadius:6,padding:"2px 8px",fontSize:11,fontWeight:700}}>⚠️ {dupCount} duplicate code{dupCount>1?"s":""}</span>}</span>
                 <button onClick={()=>addBurItem(selCat)} style={{background:"#2563eb",color:"#fff",border:"none",borderRadius:8,padding:"6px 14px",fontSize:12,fontWeight:600,cursor:"pointer"}}>+ Add Item</button>
+              </div>
               </div>
 
               {catItems.length?burTableEl(catItems):burEmpty}
