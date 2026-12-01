@@ -777,7 +777,7 @@ export default function App(){
   const allComps=[...COMPS,...ccomps.map(c=>c.key)];
 
   // ── copy / paste a Cost Data row ────────────────────────────────────────────
-  const copyQuote=(e,label)=>{ const c={component:e.component||cType,supplier:e.supplier||"",rate:+e.rate||0,expr:e.expr||"",date:e.date||"",location:e.location||"",note:e.note||"",per:e.per||"",cover:e.cover??""};
+  const copyQuote=(e,label)=>{ const c={srcId:e.id||"",component:e.component||cType,supplier:e.supplier||"",rate:+e.rate||0,expr:e.expr||"",date:e.date||"",location:e.location||"",note:e.note||"",per:e.per||"",cover:e.cover??""};
     setQuoteClip(c); try{ localStorage.setItem("burQuoteClip",JSON.stringify(c)); }catch{} toast_(`⧉ Copied ${label||c.supplier} — open another item's Cost Data and click 📋 Paste, or tick items and use "Paste quote"`); };
   const pasteQuoteToForm=()=>{ const c=quoteClip; if(!c)return; if(c.component&&c.component!==cType)setCType(c.component);
     setCForm(f=>({...f,supplier:c.supplier,rate:c.expr||String(c.rate??""),date:c.date,location:c.location,note:c.note})); toast_("📋 Pasted — check the details, then Add Entry"); };
@@ -1201,7 +1201,7 @@ You can bring them back with the Undo button (until you refresh the page).`))ret
         </div>
       </header>
 
-      {toast&&<div style={{background:"linear-gradient(90deg,#9333ea,#db2777)",color:"#fff",textAlign:"center",padding:"7px",fontSize:13,fontWeight:600}}>{toast}</div>}
+      {toast&&<div style={{position:"fixed",top:14,left:"50%",transform:"translateX(-50%)",zIndex:10000,maxWidth:"90vw",background:"linear-gradient(90deg,#9333ea,#db2777)",color:"#fff",textAlign:"center",padding:"9px 18px",borderRadius:10,boxShadow:"0 8px 24px rgba(0,0,0,.3)",fontSize:13,fontWeight:600}}>{toast}</div>}
 
       <div ref={tabsRefCb} style={{background:"#fff",borderBottom:"1px solid #e2e8f0",display:"flex",overflowX:"auto",flexShrink:0,position:"sticky",top:stickH.head,zIndex:100}}>
         {TABS.map(t=><button key={t.id} onClick={()=>setTab(t.id)} style={{padding:"10px 14px",fontSize:12,fontWeight:700,border:"none",flexShrink:0,whiteSpace:"nowrap",borderBottom:tab===t.id?"3px solid #9333ea":"3px solid transparent",color:tab===t.id?"#9333ea":"#64748b",background:tab===t.id?"linear-gradient(180deg,rgba(147,51,234,.08),transparent)":"none",cursor:"pointer"}}>{t.label}</button>)}
@@ -1923,7 +1923,7 @@ You can bring them back with the Undo button (until you refresh the page).`))ret
                         <td style={{padding:"10px 8px"}}>
                           <div style={{display:"flex",gap:6,justifyContent:"flex-end"}}>
                             {cType==="subcon"&&<button onClick={()=>useCostEntry(e)} style={{background:"#f59e0b",color:"#fff",border:"none",borderRadius:6,padding:"4px 10px",fontSize:11,cursor:"pointer",fontWeight:700,whiteSpace:"nowrap"}}>→ Use as Quote</button>}
-                            <button onClick={()=>copyQuote(e)} title="Copy this row to paste into other items" style={{background:"none",border:"none",color:"#2563eb",cursor:"pointer",fontSize:13,fontWeight:700,padding:"2px 4px"}}>⧉</button><button onClick={()=>delCostEntry(e.id)} style={{background:"none",border:"none",color:"#ef4444",cursor:"pointer",fontSize:13,fontWeight:700,padding:"2px 4px"}}>✕</button>
+                            {(()=>{ const done=quoteClip&&quoteClip.srcId===e.id; return <button onClick={()=>copyQuote(e)} title="Copy this row, then open another item's Cost Data and click 📋 Paste" style={{background:done?"#dcfce7":"#eff6ff",border:"1px solid "+(done?"#86efac":"#bfdbfe"),borderRadius:6,color:done?"#15803d":"#2563eb",cursor:"pointer",fontSize:11,fontWeight:700,padding:"4px 9px",whiteSpace:"nowrap"}}>{done?"✓ Copied":"⧉ Copy"}</button>; })()}<button onClick={()=>delCostEntry(e.id)} style={{background:"none",border:"none",color:"#ef4444",cursor:"pointer",fontSize:13,fontWeight:700,padding:"2px 4px"}}>✕</button>
                           </div>
                         </td>
                       </tr>
