@@ -482,8 +482,8 @@ export default function App(){
           const code=toStr(row.getCell(cCode).value).trim(); if(!code)continue;
           scanned++;
           const bur=codeMap[code.toLowerCase()]||codeMap[cleanCode(code).toLowerCase()]; if(!bur){unmatched.add(code);continue;}
-          if(cMat&&cLab){ const m=+bur.material||0,l=+bur.labour||0; const mc=row.getCell(cMat); if(!mc.formula)mc.value=m>0?m:null; const lc=row.getCell(cLab); if(!lc.formula)lc.value=l>0?l:null; filled++; }
-          else if(cRate){ const rc=row.getCell(cRate); if(!rc.formula){const t=+bTot(bur)||0; rc.value=t>0?t:null; filled++;} }
+          if(cMat&&cLab){ const m=+bur.material||0,l=+bur.labour||0; const mc=row.getCell(cMat); if(!mc.formula)mc.value=m!==0?m:null; const lc=row.getCell(cLab); if(!lc.formula)lc.value=l!==0?l:null; filled++; }
+          else if(cRate){ const rc=row.getCell(cRate); if(!rc.formula){const t=+bTot(bur)||0; rc.value=t!==0?t:null; filled++;} }
         }
       });
       const out=await wb.xlsx.writeBuffer();
@@ -605,7 +605,7 @@ export default function App(){
           // A supplier whose rate equals one of the item's cost figures is the "selected" quote: that cost cell links to it (=+R9) and it turns blue; others stay pink.
           // Prefer a quote filed under the same component, else any supplier with that exact rate.
           const sel={}; const used=new Set();
-          [["subcon",sub],["labour",lab],["material",mat],["plant",pl]].forEach(([comp,v])=>{ if(!(v>0))return; const ks=Object.keys(latest).filter(k=>!used.has(k)&&Math.abs((+latest[k].rate||0)-v)<0.005); const k=ks.find(k=>latest[k].component===comp)??ks[0]; if(k!==undefined){sel[comp]=k;used.add(k);} });
+          [["subcon",sub],["labour",lab],["material",mat],["plant",pl]].forEach(([comp,v])=>{ if(!v)return; const ks=Object.keys(latest).filter(k=>!used.has(k)&&Math.abs((+latest[k].rate||0)-v)<0.005); const k=ks.find(k=>latest[k].component===comp)??ks[0]; if(k!==undefined){sel[comp]=k;used.add(k);} });
           const costCell=(c,comp,v)=>put(r,c,sel[comp]!==undefined?{formula:`+${L(SUP0+B.supIdx[sel[comp]])}${r}`,result:v}:(v||null),{fill:c===8?C_QUOTE:undefined,nf:NF,al:{horizontal:"center"}});
           put(r,2,it.desc||"",{al:{wrapText:true}});
           put(r,3,it.unit||"",{al:{horizontal:"center"}});
@@ -1129,7 +1129,7 @@ You can bring them back with the Undo button (until you refresh the page).`))ret
                 <td style={{padding:"3px 6px",textAlign:"right"}}><input type="number" style={{width:"100%",border:"none",fontSize:12,outline:"none",background:"transparent",textAlign:"right"}} value={item.labour?item.labour:""} onChange={e=>updBur(item.id,{labour:+e.target.value||0})}/></td>
                 <td style={{padding:"3px 6px",textAlign:"right"}}><input type="number" style={{width:"100%",border:"none",fontSize:12,outline:"none",background:"transparent",textAlign:"right"}} value={item.material?item.material:""} onChange={e=>updBur(item.id,{material:+e.target.value||0})}/></td>
                 <td style={{padding:"3px 6px",textAlign:"right"}}><input type="number" style={{width:"100%",border:"none",fontSize:12,outline:"none",background:"transparent",textAlign:"right"}} value={item.plant?item.plant:""} onChange={e=>updBur(item.id,{plant:+e.target.value||0})}/></td>
-                <td style={{padding:"3px 8px",textAlign:"right",fontWeight:700,color:"#1d4ed8",whiteSpace:"nowrap"}}>{total>0?<span title={hasRoundUp(item)?`Rounded up (${roundLabel(item.roundUp)})`:""}>{hasRoundUp(item)&&<span style={{color:"#7c3aed",fontSize:10,marginRight:2}}>↑</span>}{fmt(total)}</span>:""}</td>
+                <td style={{padding:"3px 8px",textAlign:"right",fontWeight:700,color:"#1d4ed8",whiteSpace:"nowrap"}}>{total!==0?<span title={hasRoundUp(item)?`Rounded up (${roundLabel(item.roundUp)})`:""}>{hasRoundUp(item)&&<span style={{color:"#7c3aed",fontSize:10,marginRight:2}}>↑</span>}{fmt(total)}</span>:""}</td>
                 <td style={{padding:"3px 6px",textAlign:"center"}}><button onClick={()=>{setCostModal(item.id);setCType("subcon");}} title={cdTip||"No cost data yet"} style={{background:"#fef9c3",border:"1px solid #fde68a",borderRadius:6,padding:"3px 8px",fontSize:11,cursor:"pointer",color:"#92400e",fontWeight:600,whiteSpace:"nowrap"}}>📊{cdCount?` ${cdCount}`:""}</button></td>
                 <td style={{padding:"3px 4px",textAlign:"center"}}><button onClick={()=>copyItems([item.id])} title="Copy this item (all details, quotes & photos)" style={{border:"none",background:"none",color:"#2563eb",cursor:"pointer",fontSize:13,fontWeight:700,padding:"0 3px"}}>⧉</button><button onClick={()=>delBur(item.id)} title="Delete" style={{border:"none",background:"none",color:"#ef4444",cursor:"pointer",fontSize:13,fontWeight:700,padding:"0 3px"}}>✕</button></td>
               </tr>
