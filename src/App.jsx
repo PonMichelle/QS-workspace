@@ -774,6 +774,9 @@ export default function App(){
       if(!ups.length)return;
       try{ for(let i=0;i<ups.length;i+=400){ const batch=writeBatch(db); ups.slice(i,i+400).forEach(([id,pt])=>batch.update(doc(db,"bur",id),pt)); await batch.commit(); } }catch{}
     },1500); return ()=>clearTimeout(t); },[burItems]);
+  useEffect(()=>{ if(!costModal)return; const b=burItemsRef.current.find(x=>x.id===costModal); if(!b||!(b.costData||[]).some(e=>e.inRate))return;
+    const pt=tickPatch(b,b.costData), bad=["labour","material","plant","subcon"].some(k=>Math.abs((+pt[k]||0)-(+b[k]||0))>0.00005)||JSON.stringify((pt.extras||[]).map(x=>[x.id,+x.value]))!==JSON.stringify((b.extras||[]).map(x=>[x.id,+x.value]));
+    if(bad){ setBurField(costModal,pt); toast_("🔄 This item's rate was out of date with its ticked entries — recalculated"); } },[costModal]); // eslint-disable-line
   const toggleInRate=eid=>{ const b=burItemsRef.current.find(x=>x.id===costModal); if(!b)return; const cd=(b.costData||[]).map(e=>e.id===eid?{...e,inRate:!e.inRate}:e); setBurField(costModal,{costData:cd,...tickPatch(b,cd)}); };
   const allComps=[...COMPS,...ccomps.map(c=>c.key)];
 
@@ -1868,8 +1871,10 @@ You can bring them back with the Undo button (until you refresh the page).`))ret
                 return <>{warn}<div style={{background:"#ecfdf5",border:"1px solid #a7f3d0",borderRadius:8,padding:"8px 12px",marginBottom:12,fontSize:12,color:"#065f46",display:"flex",flexWrap:"wrap",gap:6,alignItems:"center"}}>
                   <b>Rate from ticked ({t.length}):</b>
                   {Object.entries(by).map(([c,v],i)=><span key={c}>{i>0?"+ ":""}{compLabel(c)} <b>{fmt(v)}</b></span>)}
-                  {+modalItem.waste?<span>+ Waste/ OH {+modalItem.waste}%</span>:null}
-                  {(modalItem.extras||[]).some(x=>!x.fromCD)?<span>+ other extra items</span>:null}
+                  {+modalItem.discount?<span style={{color:"#dc2626"}}>− Discount {+modalItem.discount}% (S$ {fmt(discAmt(modalItem))})</span>:null}
+                  {+modalItem.waste?<span>+ Waste/ OH {+modalItem.waste}% (S$ {fmt(wasteAmt(modalItem))})</span>:null}
+                  {(modalItem.extras||[]).filter(x=>!x.fromCD).map(x=><span key={x.id}>+ {x.name||"Extra"} S$ {fmt(extraAmt(modalItem,x))}</span>)}
+                  {hasRoundUp(modalItem)?<span style={{color:"#7c3aed"}}>↑ rounded up ({roundLabel(modalItem.roundUp)}) from {fmt(bTot({...modalItem,roundUp:null}))}</span>:null}
                   <span style={{marginLeft:"auto",fontWeight:800,color:"#1d4ed8",fontSize:13}}>= S$ {fmt(bTot(modalItem))} / {modalItem.unit}</span>
                 </div></>; })()}
               {costEntries.length>0&&<div style={{display:"flex",gap:6,alignItems:"center",marginBottom:8,fontSize:11,color:"#64748b",flexWrap:"wrap"}}>
