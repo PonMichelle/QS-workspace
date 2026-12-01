@@ -4,6 +4,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebas
 import { collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch, getDoc, getDocs, query, where } from "firebase/firestore";
 // NOTE: BUR items are scoped per project via a `pid` field.
 import SheetGrid from "./SheetGrid.jsx";
+import { loadExcelJS } from "./loadExcel.js";
 
 const SECTIONS=[{id:"prelim",name:"Preliminaries"},{id:"building",name:"Building Works"},{id:"external",name:"External Works"},{id:"mande",name:"M&E Works"},{id:"fees",name:"Professional Fees"}];
 const UNITS=["m²","m³","m","no.","sum","lot","kg","t","m run","%","item","day","week","month"]
@@ -464,7 +465,7 @@ export default function App(){
   const exportMasterBQ=useCallback(async()=>{
     try{
       setBqResult(null); toast_("⏳ Building master BQ (a few seconds)…");
-      const ExcelJS=(await import("exceljs")).default;
+      const ExcelJS=(await loadExcelJS());
       let buf, tplName="CAG_Dormitory_Master_BQ.xlsx";
       if(bqTplB64){ buf=Uint8Array.from(atob(bqTplB64),c=>c.charCodeAt(0)); tplName=bqTplName||tplName; }
       else if(defTpl&&defTpl.b64){ buf=Uint8Array.from(atob(defTpl.b64),c=>c.charCodeAt(0)); tplName=defTpl.name||tplName; }
@@ -516,7 +517,7 @@ export default function App(){
       if(!snap.exists()||!snap.data().b64){toast_("⚠️ No Excel-grid file yet — switch to 'Excel grid' mode and drag your file in first");return;}
       if(!confirm("Import the Excel-grid rows into the Structured BOQ?\n\nThis REPLACES the current structured BOQ items with the items found in your dropped file (matched to sections by sheet name)."))return;
       toast_("⏳ Importing grid → structured…");
-      const ExcelJS=(await import("exceljs")).default; const wb=new ExcelJS.Workbook();
+      const ExcelJS=(await loadExcelJS()); const wb=new ExcelJS.Workbook();
       await wb.xlsx.load(Uint8Array.from(atob(snap.data().b64),c=>c.charCodeAt(0)));
       const toStr=v=>{ if(v==null)return ""; if(typeof v==="object"){ if(v.richText)return v.richText.map(t=>t.text).join(""); if(v.text!=null)return String(v.text); if(v.result!=null)return String(v.result); return ""; } return String(v); };
       const num=s=>parseFloat(String(s).replace(/[^0-9.\-]/g,""))||0;
@@ -543,7 +544,7 @@ export default function App(){
   const exportBUR=useCallback(async()=>{
     try{
       toast_("⏳ Building BUR Excel…");
-      const ExcelJS=(await import("exceljs")).default;
+      const ExcelJS=(await loadExcelJS());
       const wb=new ExcelJS.Workbook(); wb.calcProperties.fullCalcOnLoad=true; const ws=wb.addWorksheet("BUR");
       const F={name:"Arial",size:10}; const NF='_(* #,##0.00_);_(* (#,##0.00);_(* "-"??_);_(@_)';
       const thin={style:"thin"}; const bd={top:thin,left:thin,bottom:thin,right:thin};
@@ -951,7 +952,7 @@ export default function App(){
   // Codes, rates, quotes and photos are not touched. Categories named in the Excel but missing in the app are created.
   const subcatsFromExcel=async file=>{ if(!file)return; if(!/\.xlsx$/i.test(file.name)){toast_("⚠️ Use a .xlsx file");return;}
     try{ toast_("⏳ Reading "+file.name+"…");
-      const ExcelJS=(await import("exceljs")).default; const wb=new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer());
+      const ExcelJS=(await loadExcelJS()); const wb=new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer());
       const parsed=parseBurWorkbook(wb,cats.map(c=>c.name)).map(p=>({...p,code:codeWithUnit(p.code,p.unit)}));
       const findCat=n=>cats.find(c=>String(c.name).trim().toLowerCase()===String(n).trim().toLowerCase());
       const changes=[]; burItemsRef.current.forEach(b=>{ const m=b.code&&findBurByCode(parsed,b.code); if(!m)return; const c=findCat(m.cat);
@@ -1039,7 +1040,7 @@ You can bring them back with the Undo button (until you refresh the page).`))ret
     if(!file||!pid)return; if(!/\.xlsx$/i.test(file.name)){toast_("⚠️ Use a .xlsx file");return;}
     try{
       toast_("⏳ Reading "+file.name+"…");
-      const ExcelJS=(await import("exceljs")).default; const wb=new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer());
+      const ExcelJS=(await loadExcelJS()); const wb=new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer());
       const parsed=parseBurWorkbook(wb,cats.map(c=>c.name));
       if(!parsed.length){toast_("⚠️ No items with a Code (column D) found in "+file.name);return;}
       const catNames=[...new Set(parsed.map(p=>p.cat))];

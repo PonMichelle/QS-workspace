@@ -1,3 +1,4 @@
+import { loadExcelJS } from "./loadExcel.js";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { doc, onSnapshot, setDoc, getDoc } from "firebase/firestore";
 
@@ -66,7 +67,7 @@ export default function SheetGrid({ db, pid, toast, baseUrl, burLookup, onToStru
   useEffect(()=>{ let cancel=false; (async()=>{
     if(!b64){setGrid(null);setSheets([]);wbRef.current=null;return;}
     setBusy(true);
-    try{ const ExcelJS=(await import("exceljs")).default; const wb=new ExcelJS.Workbook(); await wb.xlsx.load(b64ToBytes(b64)); if(cancel)return;
+    try{ const ExcelJS=(await loadExcelJS()); const wb=new ExcelJS.Workbook(); await wb.xlsx.load(b64ToBytes(b64)); if(cancel)return;
       wbRef.current=wb; const names=wb.worksheets.map(w=>w.name); setSheets(names); buildGrid(wb,Math.min(editsRef.current.active||0,names.length-1));
     }catch(e){ toast("⚠️ Could not read workbook: "+(e&&e.message||e)); }
     if(!cancel)setBusy(false);
@@ -101,7 +102,7 @@ export default function SheetGrid({ db, pid, toast, baseUrl, burLookup, onToStru
 
   const exportXlsx=useCallback(async()=>{
     if(!b64){toast("Nothing to export");return;} setBusy(true);
-    try{ const ExcelJS=(await import("exceljs")).default; const wb=new ExcelJS.Workbook(); await wb.xlsx.load(b64ToBytes(b64));
+    try{ const ExcelJS=(await loadExcelJS()); const wb=new ExcelJS.Workbook(); await wb.xlsx.load(b64ToBytes(b64));
       for(const [key,val] of Object.entries(edits.cells||{})){ const m=/^S(\d+)!(\d+):(\d+)$/.exec(key); if(!m)continue; const ws=wb.worksheets[+m[1]]; if(!ws)continue; const cell=ws.getRow(+m[2]).getCell(+m[3]); const s=String(val); if(s.trim().startsWith("=")){cell.value={formula:s.trim().slice(1)};} else { const num=Number(s.replace(/,/g,"")); cell.value=(s!==""&&/^-?[\d.,]+$/.test(s)&&!isNaN(num))?num:s; } }
       for(const [key,px] of Object.entries(edits.colW||{})){ const m=/^S(\d+)!C(\d+)$/.exec(key); if(!m)continue; const ws=wb.worksheets[+m[1]]; if(ws)ws.getColumn(+m[2]).width=Math.max(2,(px-6)/7); }
       for(const [key,px] of Object.entries(edits.rowH||{})){ const m=/^S(\d+)!R(\d+)$/.exec(key); if(!m)continue; const ws=wb.worksheets[+m[1]]; if(ws)ws.getRow(+m[2]).height=Math.max(6,px/1.34); }
