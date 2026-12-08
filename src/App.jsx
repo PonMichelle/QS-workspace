@@ -186,7 +186,7 @@ const extrasTot=b=>(b.extras||[]).reduce((t,x)=>t+extraAmt(b,x),0);
 // item.discount = % taken off the direct cost first; Waste/ OH % is then worked out on the discounted amount.
 const discAmt=b=>baseDirect(b)*(+b.discount||0)/100;
 const netDirect=b=>baseDirect(b)-discAmt(b);
-const wasteAmt=b=>netDirect(b)*(+b.waste||0)/100;
+const wasteAmt=b=>(netDirect(b)+(b.wasteAll?extrasTot(b):0))*(+b.waste||0)/100;
 const bTot=b=>{const t=netDirect(b)+wasteAmt(b)+extrasTot(b);if(!hasRoundUp(b))return t;const f=10**(+b.roundUp);return Math.ceil(t*f-1e-9)/f;};
 // Custom BOQ columns: compute each column's value per row. Formula columns can reference
 // qty, rateA, rateB, amtA, amtB, and earlier custom columns (by sanitised name).
@@ -630,7 +630,7 @@ export default function App(){
           costCell(8,"subcon",sub); costCell(11,"labour",lab); costCell(12,"material",mat); costCell(13,"plant",pl);
           // waste: I = % (as a fraction, like the master sheet), J = (Quote+Labour+Material+Plant) x I
           const dp=+it.discount||0; if(dp) put(r,7,{formula:`-(H${r}+K${r}+L${r}+M${r})*${dp/100}`,result:-discAmt(it)},{nf:`"-${+dp}% = "#,##0.00;"-${+dp}% = -"#,##0.00`,al:{horizontal:"center"},font:{color:{argb:"FFDC2626"}}});
-          if(wp){ put(r,9,wp/100,{nf:Number.isInteger(wp)?"0%":"0.0#%",al:{horizontal:"center"}}); put(r,10,{formula:`(H${r}+K${r}+L${r}+M${r}+G${r})*I${r}`,result:wasteAmt(it)},{nf:NF,al:{horizontal:"center"}}); }
+          if(wp){ put(r,9,wp/100,{nf:Number.isInteger(wp)?"0%":"0.0#%",al:{horizontal:"center"}}); put(r,10,{formula:it.wasteAll?`(H${r}+K${r}+L${r}+M${r}+G${r}+N${r}+O${r}+P${r}+Q${r})*I${r}`:`(H${r}+K${r}+L${r}+M${r}+G${r})*I${r}`,result:wasteAmt(it)},{nf:NF,al:{horizontal:"center"}}); }
           // extra items: lump-sum S$ under their named column (N..Q)
           const xsum={}, xnote={}; (it.extras||[]).forEach(x=>{ const c=g.xcol(String(x.name||"").trim()||"Other"); xsum[c]=(xsum[c]||0)+extraAmt(it,x); (xnote[c]=xnote[c]||[]).push(`${x.name||"Other"}: S$ ${extraAmt(it,x).toFixed(2)}`); });
           Object.entries(xsum).forEach(([c,v])=>{ const own=(it.extras||[]).filter(x=>g.xcol(String(x.name||"").trim()||"Other")===+c), xRef=own.length===1&&exprRefs(own[0].expr).length>0, ex=!xRef&&own.length===1&&own[0].type!=="%"&&/[-+*/()]/.test(String(own[0].expr||"").replace(/^\s*[=-]/,""))?String(own[0].expr).replace(/^\s*=/,"").replace(/\s+/g,""):null;
@@ -992,7 +992,7 @@ export default function App(){
   // ── Sync from another project ────────────────────────────────────────────
   // Compares this project's BUR with another project's by code and lists what is different there ("changed") or only there ("new").
   // Nothing in this project is deleted. The chosen groups of fields are copied; the whole sync can be undone in one step.
-  const SYNC_GROUPS={rate:{label:"Rates & build-up",keys:["labour","material","plant","subcon","waste","discount","extras","roundUp","preTick"]},
+  const SYNC_GROUPS={rate:{label:"Rates & build-up",keys:["labour","material","plant","subcon","waste","wasteAll","discount","extras","roundUp","preTick"]},
     text:{label:"Description & unit",keys:["desc","unit"]}, cd:{label:"Quotes & photos (Cost Data)",keys:["costData"]}, cat:{label:"Category & sub-category",keys:["catId","group","ord"]}};
   const syncNorm=(b,k)=>{ const v=b[k]; if(k==="costData")return JSON.stringify((v||[]).map(e=>[e.component,e.supplier,+e.rate||0,e.expr||"",e.date||"",e.location||"",e.note||"",!!e.inRate,(e.imgs||[]).length,e.per||"",e.cover||""]));
     if(k==="extras")return JSON.stringify((v||[]).map(x=>[x.name,x.type,+x.value||0,x.expr||""])); if(["labour","material","plant","subcon","waste","discount"].includes(k))return +v||0; if(v==null||v==="")return ""; return typeof v==="object"?JSON.stringify(v):String(v); };
@@ -1156,11 +1156,12 @@ You can bring them back with the Undo button (until you refresh the page).`))ret
                 <div style={{display:"flex",gap:16,flexWrap:"wrap",alignItems:"flex-end"}}>
                   <div><label style={lbl}>SUBCON (S$)</label><input type="number" style={{...inp,width:90}} value={item.subcon?item.subcon:""} onChange={e=>updBur(item.id,{subcon:+e.target.value||0})}/></div>
                   <div><label style={lbl}>DISCOUNT %</label><input type="number" style={{...inp,width:70}} placeholder="0" value={item.discount?item.discount:""} onChange={e=>updBur(item.id,{discount:+e.target.value||0})}/></div>
-                  <div><label style={lbl}>WASTE/ OH %</label><input type="number" style={{...inp,width:70}} placeholder="0" value={item.waste?item.waste:""} onChange={e=>updBur(item.id,{waste:+e.target.value||0})}/></div>
+                  <div><label style={lbl}>WASTE/ OH %</label><input type="number" style={{...inp,width:70}} placeholder="0" value={item.waste?item.waste:""} onChange={e=>updBur(item.id,{waste:+e.target.value||0})}/>
+                    <label title="Tick to take the Waste/ OH % on the whole total, including the extra items below" style={{display:"flex",alignItems:"center",gap:4,fontSize:11,color:"#475569",marginTop:4,cursor:"pointer",whiteSpace:"nowrap"}}><input type="checkbox" checked={!!item.wasteAll} onChange={e=>updBur(item.id,{wasteAll:e.target.checked})} style={{accentColor:"#7c3aed"}}/>on extra items too</label></div>
                   <div><label style={lbl}>ROUND UP RATE</label><select style={{...inp,width:110}} value={hasRoundUp(item)?String(item.roundUp):""} onChange={e=>updBur(item.id,{roundUp:e.target.value===""?null:+e.target.value})}>{ROUND_OPTS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>
                   <div><label style={lbl}>CATEGORY</label><select style={{...inp,background:"#fff"}} value={item.catId||"cat13"} onChange={e=>updBur(item.id,{catId:e.target.value})}>{cats.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
                   <div><label style={lbl}>SUB-CATEGORY</label><input list={"subcats_"+item.id} style={{...inp,width:200}} placeholder="(none)" value={item.group||""} onChange={e=>updBur(item.id,{group:e.target.value})}/><datalist id={"subcats_"+item.id}>{subcatsOf(item.catId).map(g=><option key={g} value={g}/>)}</datalist></div>
-                  <div style={{marginLeft:"auto",fontSize:12,color:"#475569"}}>Direct <b>S$ {fmt(direct)}</b>{+item.discount?<> · Discount ({+item.discount}%) <b style={{color:"#dc2626"}}>−S$ {fmt(discAmt(item))}</b></>:null}{+item.waste?<> · Waste/ OH ({+item.waste}%) <b>S$ {fmt(wasteAmt(item))}</b></>:null}{xs.length?<> · Extras <b>S$ {fmt(extrasTot(item))}</b></>:null} · <span style={{color:"#1d4ed8",fontWeight:800}}>Rate S$ {fmt(total)}/{item.unit}</span></div>
+                  <div style={{marginLeft:"auto",fontSize:12,color:"#475569"}}>Direct <b>S$ {fmt(direct)}</b>{+item.discount?<> · Discount ({+item.discount}%) <b style={{color:"#dc2626"}}>−S$ {fmt(discAmt(item))}</b></>:null}{+item.waste?<> · Waste/ OH ({+item.waste}%{item.wasteAll?" of total incl. extras":""}) <b>S$ {fmt(wasteAmt(item))}</b></>:null}{xs.length?<> · Extras <b>S$ {fmt(extrasTot(item))}</b></>:null} · <span style={{color:"#1d4ed8",fontWeight:800}}>Rate S$ {fmt(total)}/{item.unit}</span></div>
                 </div>
                 <div style={{marginTop:12,paddingTop:10,borderTop:"1px dashed #e2e8f0"}}>
                   <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginBottom:xs.length?8:0}}>
